@@ -5,3 +5,6 @@ __pycache__/
 data/
 checkpoints/
 .env
+
+# Phase 4: backend serves these static exports
+!backend/data/

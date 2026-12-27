@@ -1,0 +1,140 @@
+[
+  {
+    "id": "debris_snr1_2",
+    "name": "Debris \u00b7 SNR 1.2",
+    "category": "synthetic_debris",
+    "description": "Synthetic LEO streak, measured SNR 1.20.",
+    "snr": 1.2,
+    "target_frame": 2,
+    "ground_truth": {
+      "has_debris": true,
+      "endpoints_px": [
+        50.22,
+        60.31,
+        56.49,
+        44.49
+      ],
+      "theta_deg": 21.63
+    }
+  },
+  {
+    "id": "debris_snr1_8",
+    "name": "Debris \u00b7 SNR 1.8",
+    "category": "synthetic_debris",
+    "description": "Synthetic LEO streak, measured SNR 1.80.",
+    "snr": 1.8,
+    "target_frame": 2,
+    "ground_truth": {
+      "has_debris": true,
+      "endpoints_px": [
+        72.21,
+        87.23,
+        86.29,
+        91.34
+      ],
+      "theta_deg": 106.29
+    }
+  },
+  {
+    "id": "debris_snr2_5",
+    "name": "Debris \u00b7 SNR 2.5",
+    "category": "synthetic_debris",
+    "description": "Synthetic LEO streak, measured SNR 2.50.",
+    "snr": 2.5,
+    "target_frame": 2,
+    "ground_truth": {
+      "has_debris": true,
+      "endpoints_px": [
+        35.09,
+        54.06,
+        44.14,
+        39.57
+      ],
+      "theta_deg": 31.98
+    }
+  },
+  {
+    "id": "debris_snr4_0",
+    "name": "Debris \u00b7 SNR 4.0",
+    "category": "synthetic_debris",
+    "description": "Synthetic LEO streak, measured SNR 4.00.",
+    "snr": 4.0,
+    "target_frame": 2,
+    "ground_truth": {
+      "has_debris": true,
+      "endpoints_px": [
+        42.18,
+        102.8,
+        59.22,
+        97.16
+      ],
+      "theta_deg": 71.7
+    }
+  },
+  {
+    "id": "cosmic_1",
+    "name": "Cosmic-ray trap #1",
+    "category": "cosmic_ray_trap",
+    "description": "No debris present: cosmic-ray hits only.",
+    "snr": null,
+    "target_frame": 2,
+    "ground_truth": {
+      "has_debris": false,
+      "endpoints_px": null,
+      "theta_deg": null
+    }
+  },
+  {
+    "id": "cosmic_2",
+    "name": "Cosmic-ray trap #2",
+    "category": "cosmic_ray_trap",
+    "description": "No debris present: cosmic-ray hits only.",
+    "snr": null,
+    "target_frame": 2,
+    "ground_truth": {
+      "has_debris": false,
+      "endpoints_px": null,
+      "theta_deg": null
+    }
+  },
+  {
+    "id": "starfield",
+    "name": "Dense starfield",
+    "category": "starfield",
+    "description": "No debris present: static stars only.",
+    "snr": null,
+    "target_frame": 2,
+    "ground_truth": {
+      "has_debris": false,
+      "endpoints_px": null,
+      "theta_deg": null
+    }
+  },
+  {
+    "id": "spotgeo_0",
+    "name": "SpotGEO crop #0",
+    "category": "real_spotgeo",
+    "description": "Real ESA SpotGEO crop (dataset index 414). No ground truth in this preset; the model was trained on synthetic data only.",
+    "snr": null,
+    "target_frame": 2,
+    "ground_truth": null
+  },
+  {
+    "id": "spotgeo_1",
+    "name": "SpotGEO crop #1",
+    "category": "real_spotgeo",
+    "description": "Real ESA SpotGEO crop (dataset index 605). No ground truth in this preset; the model was trained on synthetic data only.",
+    "snr": null,
+    "target_frame": 2,
+    "ground_truth": null
+  },
+  {
+    "id": "spotgeo_2",
+    "name": "SpotGEO crop #2",
+    "category": "real_spotgeo",
+    "description": "Real ESA SpotGEO crop (dataset index 807). No ground truth in this preset; the model was trained on synthetic data only.",
+    "snr": null,
+    "target_frame": 2,
+    "ground_truth": null
+  }
+]

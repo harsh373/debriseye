@@ -29,26 +29,26 @@ const COLUMNS: Column[] = [
     id: "f1",
     label: "F1",
     get: (m) => m.overall.f1,
-    format: (v) => num(v),
+    format: (v) => num(v, 4),
   },
   {
     id: "precision",
     label: "Precision",
     get: (m) => m.overall.precision,
-    format: (v) => pct(v),
+    format: (v) => pct(v, 2),
   },
   {
     id: "recall",
     label: "Recall",
     get: (m) => m.overall.recall,
-    format: (v) => pct(v),
+    format: (v) => pct(v, 2),
   },
   {
     id: "low",
     label: "Recall < 3",
     get: (m) =>
       m.by_snr["snr<3"]?.recall ?? null,
-    format: (v) => pct(v),
+    format: (v) => pct(v, 2),
   },
   {
     id: "far",
@@ -61,32 +61,39 @@ const COLUMNS: Column[] = [
     id: "roc",
     label: "ROC-AUC",
     get: (m) => m.overall.roc_auc,
-    format: (v) => num(v),
+    format: (v) => num(v, 4),
   },
   {
     id: "pr",
     label: "PR-AUC",
     get: (m) => m.overall.pr_auc,
-    format: (v) => num(v),
+    format: (v) => num(v, 4),
   },
   {
     id: "ece",
     label: "ECE",
-    get: (m) => m.overall.ece,
-    format: (v) => num(v),
+    get: (m) => m.overall.ece ?? null,
+    format: (v) => num(v, 5),
+    lower: true,
+  },
+  {
+    id: "brier",
+    label: "Brier score",
+    get: (m) => m.overall.brier ?? null,
+    format: (v) => num(v, 5),
     lower: true,
   },
   {
     id: "mee",
     label: "MEE (px)",
-    get: (m) => m.overall.mee_px,
+    get: (m) => m.overall.mee_px ?? null,
     format: (v) => num(v, 2),
     lower: true,
   },
   {
     id: "angle",
     label: "Angle error",
-    get: (m) => m.overall.angle_deg,
+    get: (m) => m.overall.angle_deg ?? null,
     format: (v) => `${num(v, 2)}°`,
     lower: true,
   },
@@ -94,10 +101,33 @@ const COLUMNS: Column[] = [
     id: "latency",
     label: "Latency (ms)",
     get: (m) => m.latency?.total_ms ?? null,
-    format: (v) => num(v, 1),
+    format: (v) => num(v, 2),
     lower: true,
   },
 ];
+
+function isValidNumber(
+  value: number | null | undefined,
+): value is number {
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value)
+  );
+}
+
+function getDifference(
+  selected: number | null | undefined,
+  reference: number | null | undefined,
+): number | null {
+  if (
+    !isValidNumber(selected) ||
+    !isValidNumber(reference)
+  ) {
+    return null;
+  }
+
+  return selected - reference;
+}
 
 function ComparisonMetric({
   label,
@@ -105,13 +135,31 @@ function ComparisonMetric({
   lower = false,
 }: {
   label: string;
-  value: number;
+  value: number | null;
   lower?: boolean;
 }) {
+  if (!isValidNumber(value)) {
+    return (
+      <div>
+        <span>{label}</span>
+
+        <strong
+          style={{
+            color: "var(--text-tertiary)",
+          }}
+        >
+          –
+        </strong>
+      </div>
+    );
+  }
+
   const improved = lower ? value < 0 : value > 0;
 
+  const rounded = Number(value.toFixed(5));
+
   const color =
-    value === 0
+    rounded === 0
       ? "var(--text-secondary)"
       : improved
         ? "var(--alert)"
@@ -122,8 +170,8 @@ function ComparisonMetric({
       <span>{label}</span>
 
       <strong style={{ color }}>
-        {value > 0 ? "+" : ""}
-        {value.toFixed(4)}
+        {rounded > 0 ? "+" : ""}
+        {rounded.toFixed(5)}
       </strong>
     </div>
   );
@@ -137,7 +185,8 @@ export default function AblationTable({
   const [selected, setSelected] =
     useState<MethodKey>("debriseye");
 
-  const [sortId, setSortId] = useState("f1");
+  const [sortId, setSortId] =
+    useState("f1");
 
   const [descending, setDescending] =
     useState(true);
@@ -158,12 +207,16 @@ export default function AblationTable({
       data.methods[b.key],
     );
 
-    if (first === null && second === null) {
+    const firstValid = isValidNumber(first);
+    const secondValid = isValidNumber(second);
+
+    // Missing measurements always appear last.
+    if (!firstValid && !secondValid) {
       return 0;
     }
 
-    if (first === null) return 1;
-    if (second === null) return -1;
+    if (!firstValid) return 1;
+    if (!secondValid) return -1;
 
     return descending
       ? second - first
@@ -175,6 +228,9 @@ export default function AblationTable({
       setDescending((previous) => !previous);
     } else {
       setSortId(next.id);
+
+      // Lower values are preferable for error,
+      // calibration and latency measurements.
       setDescending(!next.lower);
     }
   }
@@ -183,7 +239,7 @@ export default function AblationTable({
     item: Column,
     value: number | null,
   ) {
-    if (value === null || !Number.isFinite(value)) {
+    if (!isValidNumber(value)) {
       return false;
     }
 
@@ -191,16 +247,17 @@ export default function AblationTable({
       .map((row) =>
         item.get(data.methods[row.key]),
       )
-      .filter(
-        (v): v is number =>
-          v !== null && Number.isFinite(v),
-      );
+      .filter(isValidNumber);
 
-    if (!values.length) return false;
+    if (values.length === 0) {
+      return false;
+    }
 
-    return item.lower
-      ? value === Math.min(...values)
-      : value === Math.max(...values);
+    const best = item.lower
+      ? Math.min(...values)
+      : Math.max(...values);
+
+    return value === best;
   }
 
   const full = data.methods.debriseye.overall;
@@ -214,6 +271,8 @@ export default function AblationTable({
 
   return (
     <section className="ablation-section">
+      {/* Section header */}
+
       <div className="ablation-heading">
         <div>
           <div className="benchmark-section-title">
@@ -236,38 +295,57 @@ export default function AblationTable({
         </span>
       </div>
 
+      {/* Interactive comparison */}
+
       {current && selected !== "debriseye" && (
-        <div className="ablation-comparison page-in">
+        <div
+          key={selected}
+          className="ablation-comparison page-in"
+        >
           <div className="ablation-comparison-title">
-            <span>Selected method − full model</span>
+            <span>
+              Selected method − full model
+            </span>
 
             <strong>{currentName}</strong>
           </div>
 
           <ComparisonMetric
             label="Δ F1"
-            value={current.f1 - full.f1}
+            value={getDifference(
+              current.f1,
+              full.f1,
+            )}
           />
 
           <ComparisonMetric
             label="Δ Recall"
-            value={current.recall - full.recall}
+            value={getDifference(
+              current.recall,
+              full.recall,
+            )}
           />
 
           <ComparisonMetric
             label="Δ ROC-AUC"
-            value={
-              current.roc_auc - full.roc_auc
-            }
+            value={getDifference(
+              current.roc_auc,
+              full.roc_auc,
+            )}
           />
 
           <ComparisonMetric
             label="Δ ECE"
-            value={current.ece - full.ece}
+            value={getDifference(
+              current.ece,
+              full.ece,
+            )}
             lower
           />
         </div>
       )}
+
+      {/* Benchmark table */}
 
       <div className="ablation-scroll">
         <table className="ablation-table">
@@ -289,6 +367,7 @@ export default function AblationTable({
                   <button
                     type="button"
                     onClick={() => sortBy(item)}
+                    title={`Sort by ${item.label}`}
                   >
                     {item.label}
 
@@ -364,11 +443,15 @@ export default function AblationTable({
                           item,
                           value,
                         )}
+                        title={
+                          isValidNumber(value)
+                            ? String(value)
+                            : "Measurement unavailable"
+                        }
                       >
-                        {value === null ||
-                        !Number.isFinite(value)
-                          ? "–"
-                          : item.format(value)}
+                        {isValidNumber(value)
+                          ? item.format(value)
+                          : "–"}
                       </td>
                     );
                   })}
@@ -379,6 +462,8 @@ export default function AblationTable({
         </table>
       </div>
 
+      {/* Table legend */}
+
       <div className="ablation-footnote">
         <span>
           <i />
@@ -386,6 +471,10 @@ export default function AblationTable({
         </span>
 
         <span>Click headers to sort</span>
+
+        <span>
+          Hover over values for full precision
+        </span>
 
         <span>– Unavailable measurement</span>
       </div>

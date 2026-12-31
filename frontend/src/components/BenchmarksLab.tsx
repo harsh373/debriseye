@@ -145,6 +145,222 @@ function Metric({
   );
 }
 
+function CalibrationComparison({
+  data,
+}: {
+  data: Benchmarks;
+}) {
+  const deterministic =
+    data.methods.uncalibrated?.overall.ece;
+
+  const uncalibratedMC =
+    data.reliability.k20_T1[0];
+
+  const calibratedMC =
+    data.reliability.k20_calibrated[0];
+
+  const temperature = data.calibration.T;
+
+  const samples = data.calibration.K;
+
+  const calibrationReduction =
+    uncalibratedMC > 0
+      ? (
+          (uncalibratedMC - calibratedMC) /
+          uncalibratedMC
+        ) * 100
+      : null;
+
+  const combinedReduction =
+    deterministic != null &&
+    deterministic > 0
+      ? (
+          (deterministic - calibratedMC) /
+          deterministic
+        ) * 100
+      : null;
+
+  return (
+    <div className="mt-6 border-t border-white/[0.07] pt-5">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="text-[17px] font-medium tracking-tight">
+            Uncertainty calibration
+          </h3>
+
+          <p className="mt-1 text-[12px] text-secondary">
+            Expected calibration error across inference
+            configurations. Lower is better.
+          </p>
+        </div>
+
+        <div
+          className="
+            rounded-full border border-white/[0.08]
+            bg-white/[0.035] px-3 py-1.5
+            font-mono text-[12px] text-secondary
+          "
+        >
+          T = {num(temperature, 4)}
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div
+          className="
+            rounded-2xl border border-white/[0.065]
+            bg-white/[0.025] p-4
+          "
+        >
+          <div className="mb-3 flex items-center gap-2">
+            <span className="size-2 rounded-full bg-zinc-400" />
+
+            <span className="text-[13px] text-secondary">
+              Deterministic
+            </span>
+          </div>
+
+          <div
+            className="
+              text-[27px] font-medium
+              tracking-[-0.045em]
+              tabular-nums
+            "
+          >
+            {num(deterministic, 5)}
+          </div>
+
+          <div className="mt-2 font-mono text-[12px] text-tertiary">
+            K = 1 · T = 1
+          </div>
+        </div>
+
+        <div
+          className="
+            rounded-2xl border border-white/[0.065]
+            bg-white/[0.025] p-4
+          "
+        >
+          <div className="mb-3 flex items-center gap-2">
+            <span className="size-2 rounded-full bg-rose-300" />
+
+            <span className="text-[13px] text-secondary">
+              MC Dropout
+            </span>
+          </div>
+
+          <div
+            className="
+              text-[27px] font-medium
+              tracking-[-0.045em]
+              tabular-nums
+            "
+          >
+            {num(uncalibratedMC, 5)}
+          </div>
+
+          <div className="mt-2 font-mono text-[12px] text-tertiary">
+            K = {samples} · T = 1
+          </div>
+        </div>
+
+        <div
+          className="
+            rounded-2xl border border-cyan-200/15
+            bg-cyan-200/[0.045] p-4
+          "
+        >
+          <div className="mb-3 flex items-center gap-2">
+            <span className="size-2 rounded-full bg-cyan-200" />
+
+            <span className="text-[13px] text-lunar">
+              Calibrated MC Dropout
+            </span>
+          </div>
+
+          <div
+            className="
+              text-[27px] font-medium
+              tracking-[-0.045em]
+              tabular-nums text-lunar
+            "
+          >
+            {num(calibratedMC, 5)}
+          </div>
+
+          <div className="mt-2 font-mono text-[12px] text-secondary">
+            K = {samples} · T = {num(temperature)}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div
+          className="
+            flex items-center justify-between
+            gap-4 rounded-xl border
+            border-white/[0.06]
+            bg-white/[0.02] px-4 py-3.5
+          "
+        >
+          <div>
+            <div className="text-[13px] font-medium">
+              Temperature scaling
+            </div>
+
+            <div className="mt-1 text-[11px] text-secondary">
+              ECE reduction at fixed K = {samples}
+            </div>
+          </div>
+
+          <strong
+            className="
+              text-[23px] font-medium
+              tracking-tight text-alert
+              tabular-nums
+            "
+          >
+            {calibrationReduction === null
+              ? "–"
+              : `${calibrationReduction.toFixed(2)}%`}
+          </strong>
+        </div>
+
+        <div
+          className="
+            flex items-center justify-between
+            gap-4 rounded-xl border
+            border-white/[0.06]
+            bg-white/[0.02] px-4 py-3.5
+          "
+        >
+          <div>
+            <div className="text-[13px] font-medium">
+              Combined improvement
+            </div>
+
+            <div className="mt-1 text-[11px] text-secondary">
+              ECE reduction over deterministic inference
+            </div>
+          </div>
+
+          <strong
+            className="
+              text-[23px] font-medium
+              tracking-tight text-alert
+              tabular-nums
+            "
+          >
+            {combinedReduction === null
+              ? "–"
+              : `${combinedReduction.toFixed(2)}%`}
+          </strong>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function ReliabilityChart({
   data,
 }: {
@@ -188,7 +404,7 @@ function ReliabilityChart({
         <YAxis
           type="number"
           dataKey="accuracy"
-          name="Accuracy"
+          name="Observed positive frequency"
           domain={[0, 1]}
           tick={TICK}
           width={42}
@@ -227,7 +443,7 @@ function ReliabilityChart({
         />
 
         <Scatter
-          name={`Uncalibrated · ECE ${num(before[0])}`}
+          name={`MC Dropout · ECE ${num(before[0], 5)}`}
           data={bins(before)}
           fill="#f3a6bc"
           line={{
@@ -239,7 +455,7 @@ function ReliabilityChart({
         />
 
         <Scatter
-          name={`Calibrated · ECE ${num(after[0])}`}
+          name={`Calibrated · ECE ${num(after[0], 5)}`}
           data={bins(after)}
           fill="#9be4f5"
           line={{
@@ -421,9 +637,7 @@ function SpotGeoEvaluation({
             {pct(all.false_streak_rate_f1, 1)}
           </strong>
 
-          <p>
-            Flagged at the F1 threshold
-          </p>
+          <p>Flagged at the F1 threshold</p>
 
           <span>
             {all.n.toLocaleString()} telescope crops
@@ -620,11 +834,6 @@ export default function BenchmarksLab() {
   const before = data.reliability.k20_T1[0];
   const after = data.reliability.k20_calibrated[0];
 
-  const improvement =
-    before > 0
-      ? ((before - after) / before) * 100
-      : null;
-
   const recallRows = SNR_BINS.map((bin) => {
     const row: Record<string, string | number> = {
       bin,
@@ -651,8 +860,6 @@ export default function BenchmarksLab() {
 
   return (
     <div className="benchmark-page">
-      {/* Performance overview */}
-
       <section className="benchmark-overview">
         <div className="benchmark-overview-heading">
           <div>
@@ -667,10 +874,7 @@ export default function BenchmarksLab() {
           </div>
 
           <div className="benchmark-evaluation-tag">
-            <Layers3
-              size={15}
-              strokeWidth={1.6}
-            />
+            <Layers3 size={15} strokeWidth={1.6} />
 
             Phase 2
           </div>
@@ -741,40 +945,13 @@ export default function BenchmarksLab() {
               />
             }
             label="Calibrated ECE"
-            value={num(after)}
-            description={`Previously ${num(before)}`}
+            value={num(after, 5)}
+            description={`Before scaling ${num(before, 5)}`}
           />
         </div>
 
-        <div className="calibration-strip">
-          <div>
-            <span>Temperature</span>
-            <strong>{num(data.calibration.T)}</strong>
-          </div>
-
-          <div>
-            <span>MC Dropout</span>
-            <strong>K = {data.calibration.K}</strong>
-          </div>
-
-          <div>
-            <span>Uncalibrated ECE</span>
-            <strong>{num(before)}</strong>
-          </div>
-
-          <div>
-            <span>ECE reduction</span>
-
-            <strong className="calibration-improvement">
-              {improvement === null
-                ? "–"
-                : `${improvement.toFixed(1)}%`}
-            </strong>
-          </div>
-        </div>
+        <CalibrationComparison data={data} />
       </section>
-
-      {/* Interactive method selection */}
 
       <section className="benchmark-selector">
         <div className="benchmark-selector-heading">
@@ -829,8 +1006,6 @@ export default function BenchmarksLab() {
         </div>
       </section>
 
-      {/* Scientific charts */}
-
       <div className="benchmark-chart-grid">
         <ChartPanel
           title="Recall vs. SNR"
@@ -838,10 +1013,7 @@ export default function BenchmarksLab() {
           xAxis="Signal-to-noise ratio"
           yAxis="Recall"
         >
-          <ResponsiveContainer
-            width="100%"
-            height={300}
-          >
+          <ResponsiveContainer width="100%" height={300}>
             <LineChart
               data={recallRows}
               margin={MARGIN}
@@ -926,9 +1098,9 @@ export default function BenchmarksLab() {
 
         <ChartPanel
           title="Reliability diagram"
-          description={`Temperature scaling · ECE ${num(before)} → ${num(after)}`}
+          description={`Fixed K=${data.calibration.K} · ECE ${num(before, 5)} → ${num(after, 5)}`}
           xAxis="Confidence"
-          yAxis="Accuracy"
+          yAxis="Observed positive frequency"
         >
           <ReliabilityChart data={data} />
         </ChartPanel>
@@ -960,11 +1132,7 @@ export default function BenchmarksLab() {
         </ChartPanel>
       </div>
 
-      {/* Ablation study */}
-
       <AblationTable data={data} />
-
-      {/* Real-sky evaluation */}
 
       <SpotGeoEvaluation data={data.spotgeo} />
     </div>

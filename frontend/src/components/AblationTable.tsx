@@ -1,111 +1,394 @@
-import { useMemo, useState } from "react";
-import { METHODS, type Benchmarks, type MethodResult, num, pct } from "../lib/benchmarks";
+import { useState } from "react";
 
-interface Row {
-  label: string;
-  kind: string;
-  color: string;
-  m: MethodResult;
-}
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  Layers3,
+} from "lucide-react";
 
-interface Col {
+import {
+  METHODS,
+  num,
+  pct,
+  type Benchmarks,
+  type MethodKey,
+  type MethodResult,
+} from "../lib/benchmarks";
+
+interface Column {
   id: string;
   label: string;
-  get: (r: Row) => number | null;
-  fmt: (v: number) => string;
+  get: (method: MethodResult) => number | null;
+  format: (value: number) => string;
+  lower?: boolean;
 }
 
-const COLS: Col[] = [
-  { id: "f1", label: "F1", get: (r) => r.m.overall.f1, fmt: (v) => num(v) },
-  { id: "precision", label: "Precision", get: (r) => r.m.overall.precision, fmt: (v) => pct(v) },
-  { id: "recall", label: "Recall", get: (r) => r.m.overall.recall, fmt: (v) => pct(v) },
-  { id: "recall_low", label: "Recall SNR<3", get: (r) => r.m.by_snr["snr<3"]?.recall ?? null, fmt: (v) => pct(v) },
-  { id: "far_cosmic", label: "Cosmic FAR", get: (r) => r.m.overall.fpr_cosmic, fmt: (v) => pct(v, 2) },
-  { id: "roc_auc", label: "ROC-AUC", get: (r) => r.m.overall.roc_auc, fmt: (v) => num(v) },
-  { id: "pr_auc", label: "PR-AUC", get: (r) => r.m.overall.pr_auc, fmt: (v) => num(v) },
-  { id: "ece", label: "ECE", get: (r) => r.m.overall.ece, fmt: (v) => num(v) },
-  { id: "mee", label: "MEE (px)", get: (r) => r.m.overall.mee_px, fmt: (v) => num(v, 2) },
-  { id: "angle", label: "Angle err (°)", get: (r) => r.m.overall.angle_deg, fmt: (v) => num(v, 1) },
-  { id: "latency", label: "Latency (ms)", get: (r) => r.m.latency?.total_ms ?? null, fmt: (v) => v.toFixed(1) },
+const COLUMNS: Column[] = [
+  {
+    id: "f1",
+    label: "F1",
+    get: (m) => m.overall.f1,
+    format: (v) => num(v),
+  },
+  {
+    id: "precision",
+    label: "Precision",
+    get: (m) => m.overall.precision,
+    format: (v) => pct(v),
+  },
+  {
+    id: "recall",
+    label: "Recall",
+    get: (m) => m.overall.recall,
+    format: (v) => pct(v),
+  },
+  {
+    id: "low",
+    label: "Recall < 3",
+    get: (m) =>
+      m.by_snr["snr<3"]?.recall ?? null,
+    format: (v) => pct(v),
+  },
+  {
+    id: "far",
+    label: "Cosmic FAR",
+    get: (m) => m.overall.fpr_cosmic,
+    format: (v) => pct(v, 2),
+    lower: true,
+  },
+  {
+    id: "roc",
+    label: "ROC-AUC",
+    get: (m) => m.overall.roc_auc,
+    format: (v) => num(v),
+  },
+  {
+    id: "pr",
+    label: "PR-AUC",
+    get: (m) => m.overall.pr_auc,
+    format: (v) => num(v),
+  },
+  {
+    id: "ece",
+    label: "ECE",
+    get: (m) => m.overall.ece,
+    format: (v) => num(v),
+    lower: true,
+  },
+  {
+    id: "mee",
+    label: "MEE (px)",
+    get: (m) => m.overall.mee_px,
+    format: (v) => num(v, 2),
+    lower: true,
+  },
+  {
+    id: "angle",
+    label: "Angle error",
+    get: (m) => m.overall.angle_deg,
+    format: (v) => `${num(v, 2)}°`,
+    lower: true,
+  },
+  {
+    id: "latency",
+    label: "Latency (ms)",
+    get: (m) => m.latency?.total_ms ?? null,
+    format: (v) => num(v, 1),
+    lower: true,
+  },
 ];
 
-const KIND_CLS: Record<string, string> = {
-  "Full model": "text-cyan-300",
-  Ablation: "text-violet-300",
-  "Classical baseline": "text-slate-400",
-};
+function ComparisonMetric({
+  label,
+  value,
+  lower = false,
+}: {
+  label: string;
+  value: number;
+  lower?: boolean;
+}) {
+  const improved = lower ? value < 0 : value > 0;
 
-export default function AblationTable({ data }: { data: Benchmarks }) {
-  const [sortId, setSortId] = useState("f1");
-  const [desc, setDesc] = useState(true);
+  const color =
+    value === 0
+      ? "var(--text-secondary)"
+      : improved
+        ? "var(--alert)"
+        : "var(--reject)";
 
-  const rows = useMemo<Row[]>(
-    () => METHODS.filter((m) => data.methods[m.key]).map((m) => ({ ...m, m: data.methods[m.key] })),
-    [data],
+  return (
+    <div>
+      <span>{label}</span>
+
+      <strong style={{ color }}>
+        {value > 0 ? "+" : ""}
+        {value.toFixed(4)}
+      </strong>
+    </div>
   );
+}
 
-  const sorted = useMemo(() => {
-    const col = COLS.find((c) => c.id === sortId) ?? COLS[0];
-    return [...rows].sort((a, b) => {
-      const va = col.get(a);
-      const vb = col.get(b);
-      if (va === null && vb === null) return 0;
-      if (va === null) return 1; // missing values always last
-      if (vb === null) return -1;
-      return desc ? vb - va : va - vb;
-    });
-  }, [rows, sortId, desc]);
+export default function AblationTable({
+  data,
+}: {
+  data: Benchmarks;
+}) {
+  const [selected, setSelected] =
+    useState<MethodKey>("debriseye");
 
-  function sortBy(id: string): void {
-    if (id === sortId) setDesc((d) => !d);
-    else {
-      setSortId(id);
-      setDesc(true);
+  const [sortId, setSortId] = useState("f1");
+
+  const [descending, setDescending] =
+    useState(true);
+
+  const column =
+    COLUMNS.find(
+      (item) => item.id === sortId,
+    ) ?? COLUMNS[0];
+
+  const rows = METHODS.filter(
+    (method) => data.methods[method.key],
+  ).sort((a, b) => {
+    const first = column.get(
+      data.methods[a.key],
+    );
+
+    const second = column.get(
+      data.methods[b.key],
+    );
+
+    if (first === null && second === null) {
+      return 0;
+    }
+
+    if (first === null) return 1;
+    if (second === null) return -1;
+
+    return descending
+      ? second - first
+      : first - second;
+  });
+
+  function sortBy(next: Column) {
+    if (next.id === sortId) {
+      setDescending((previous) => !previous);
+    } else {
+      setSortId(next.id);
+      setDescending(!next.lower);
     }
   }
 
+  function isBest(
+    item: Column,
+    value: number | null,
+  ) {
+    if (value === null || !Number.isFinite(value)) {
+      return false;
+    }
+
+    const values = rows
+      .map((row) =>
+        item.get(data.methods[row.key]),
+      )
+      .filter(
+        (v): v is number =>
+          v !== null && Number.isFinite(v),
+      );
+
+    if (!values.length) return false;
+
+    return item.lower
+      ? value === Math.min(...values)
+      : value === Math.max(...values);
+  }
+
+  const full = data.methods.debriseye.overall;
+
+  const current =
+    data.methods[selected]?.overall;
+
+  const currentName = METHODS.find(
+    (method) => method.key === selected,
+  )?.label;
+
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-left text-xs">
-        <thead className="text-slate-500">
-          <tr>
-            <th className="px-2 py-2 font-medium">Method</th>
-            <th className="px-2 py-2 font-medium">Type</th>
-            {COLS.map((c) => (
-              <th key={c.id} className="px-2 py-2 font-medium">
-                <button onClick={() => sortBy(c.id)} className="whitespace-nowrap hover:text-slate-200">
-                  {c.label}
-                  {c.id === sortId ? (desc ? " ▼" : " ▲") : ""}
-                </button>
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="font-mono text-slate-200">
-          {sorted.map((r) => (
-            <tr key={r.label} className={`border-t border-slate-800 ${r.kind === "Full model" ? "bg-cyan-500/5" : ""}`}>
-              <td className="whitespace-nowrap px-2 py-2 font-sans font-medium">
-                <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ background: r.color }} />
-                {r.label}
-              </td>
-              <td className={`whitespace-nowrap px-2 py-2 font-sans ${KIND_CLS[r.kind]}`}>{r.kind}</td>
-              {COLS.map((c) => {
-                const v = c.get(r);
-                return (
-                  <td key={c.id} className="px-2 py-2">
-                    {v === null ? "–" : c.fmt(v)}
-                  </td>
-                );
-              })}
+    <section className="ablation-section">
+      <div className="ablation-heading">
+        <div>
+          <div className="benchmark-section-title">
+            <Layers3
+              size={19}
+              strokeWidth={1.6}
+            />
+
+            <h3>Ablations & baselines</h3>
+          </div>
+
+          <p>
+            Select a method to compare it with
+            the complete architecture.
+          </p>
+        </div>
+
+        <span className="ablation-count">
+          {rows.length} methods
+        </span>
+      </div>
+
+      {current && selected !== "debriseye" && (
+        <div className="ablation-comparison page-in">
+          <div className="ablation-comparison-title">
+            <span>Selected method − full model</span>
+
+            <strong>{currentName}</strong>
+          </div>
+
+          <ComparisonMetric
+            label="Δ F1"
+            value={current.f1 - full.f1}
+          />
+
+          <ComparisonMetric
+            label="Δ Recall"
+            value={current.recall - full.recall}
+          />
+
+          <ComparisonMetric
+            label="Δ ROC-AUC"
+            value={
+              current.roc_auc - full.roc_auc
+            }
+          />
+
+          <ComparisonMetric
+            label="Δ ECE"
+            value={current.ece - full.ece}
+            lower
+          />
+        </div>
+      )}
+
+      <div className="ablation-scroll">
+        <table className="ablation-table">
+          <thead>
+            <tr>
+              <th>Method</th>
+
+              {COLUMNS.map((item) => (
+                <th
+                  key={item.id}
+                  aria-sort={
+                    sortId === item.id
+                      ? descending
+                        ? "descending"
+                        : "ascending"
+                      : "none"
+                  }
+                >
+                  <button
+                    type="button"
+                    onClick={() => sortBy(item)}
+                  >
+                    {item.label}
+
+                    {sortId === item.id ? (
+                      descending ? (
+                        <ArrowDown size={12} />
+                      ) : (
+                        <ArrowUp size={12} />
+                      )
+                    ) : (
+                      <ArrowUpDown
+                        size={11}
+                        opacity={0.35}
+                      />
+                    )}
+                  </button>
+                </th>
+              ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="mt-2 text-[11px] text-slate-500">
-        Click a column header to sort. "–" means the value is not recorded in benchmarks.json for that method (for
-        example, latency for the classical baselines). Latency is preprocessing plus the K=20 forward pass as logged
-        in the benchmark file.
-      </p>
-    </div>
+          </thead>
+
+          <tbody>
+            {rows.map((method) => {
+              const model =
+                data.methods[method.key];
+
+              return (
+                <tr
+                  key={method.key}
+                  data-selected={
+                    selected === method.key
+                  }
+                  onClick={() =>
+                    setSelected(method.key)
+                  }
+                >
+                  <td>
+                    <button
+                      type="button"
+                      className="ablation-method"
+                      aria-pressed={
+                        selected === method.key
+                      }
+                      onClick={() =>
+                        setSelected(method.key)
+                      }
+                    >
+                      <i
+                        style={{
+                          background: method.color,
+                        }}
+                      />
+
+                      <div>
+                        <strong>
+                          {method.label}
+                        </strong>
+
+                        <span>
+                          {method.kind}
+                        </span>
+                      </div>
+                    </button>
+                  </td>
+
+                  {COLUMNS.map((item) => {
+                    const value = item.get(model);
+
+                    return (
+                      <td
+                        key={item.id}
+                        data-best={isBest(
+                          item,
+                          value,
+                        )}
+                      >
+                        {value === null ||
+                        !Number.isFinite(value)
+                          ? "–"
+                          : item.format(value)}
+                      </td>
+                    );
+                  })}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="ablation-footnote">
+        <span>
+          <i />
+          Best recorded value
+        </span>
+
+        <span>Click headers to sort</span>
+
+        <span>– Unavailable measurement</span>
+      </div>
+    </section>
   );
 }

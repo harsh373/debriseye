@@ -1,4 +1,10 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+} from "react";
+
+import type { ReactNode } from "react";
+
 import {
   CartesianGrid,
   Legend,
@@ -14,246 +20,953 @@ import {
   YAxis,
   ZAxis,
 } from "recharts";
+
+import {
+  Activity,
+  Crosshair,
+  Focus,
+  Layers3,
+  LoaderCircle,
+  Orbit,
+  Radio,
+  RefreshCw,
+  ShieldCheck,
+} from "lucide-react";
+
 import { getBenchmarks } from "../api/backend";
-import { METHODS, SNR_BINS, num, pct, type Benchmarks } from "../lib/benchmarks";
+
+import {
+  METHODS,
+  SNR_BINS,
+  num,
+  pct,
+  type Benchmarks,
+  type MethodKey,
+} from "../lib/benchmarks";
+
 import AblationTable from "./AblationTable";
-import SpotGeoCard from "./SpotGeoCard";
 
-const TICK = { fill: "#94a3b8", fontSize: 11 };
-const TOOLTIP_STYLE = { background: "#0f172a", border: "1px solid #334155", fontSize: 12 };
-const GRID = "#1e293b";
+import "./benchmarks.css";
 
-const tipValue = (v: unknown): string => (typeof v === "number" ? v.toFixed(3) : String(v));
-const tipPct = (v: unknown): string => (typeof v === "number" ? pct(v) : String(v));
+const TICK = {
+  fill: "#98989f",
+  fontSize: 11,
+};
 
-function Panel({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+const GRID = "rgba(255,255,255,0.065)";
+
+const TOOLTIP = {
+  backgroundColor: "#171719",
+  border: "1px solid rgba(255,255,255,0.12)",
+  borderRadius: 14,
+  padding: 14,
+  color: "#f5f5f7",
+  fontSize: 12,
+  boxShadow: "0 12px 32px rgba(0,0,0,0.35)",
+};
+
+const MARGIN = {
+  top: 12,
+  right: 18,
+  left: 0,
+  bottom: 12,
+};
+
+const COLORS: Record<MethodKey, string> = {
+  debriseye: "#9be4f5",
+  uncalibrated: "#f3a6bc",
+  no_enhance: "#b9a1f5",
+  radon: "#efb578",
+  classical_short_line: "#9dd5a6",
+  classical_radon: "#a1a1aa",
+};
+
+function ChartPanel({
+  title,
+  description,
+  children,
+  xAxis,
+  yAxis,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+  xAxis: string;
+  yAxis: string;
+}) {
   return (
-    <section className="rounded-lg border border-slate-800 bg-slate-900/40 p-4">
-      <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-300">{title}</h3>
-      {note && <p className="mb-2 mt-0.5 text-[11px] text-slate-500">{note}</p>}
-      <div className="mt-2">{children}</div>
+    <section className="benchmark-chart">
+      <div className="benchmark-chart-heading">
+        <h3>{title}</h3>
+        <p>{description}</p>
+      </div>
+
+      <div className="benchmark-chart-body">
+        {children}
+      </div>
+
+      <div className="benchmark-axis">
+        <span>X · {xAxis}</span>
+        <span>Y · {yAxis}</span>
+      </div>
     </section>
   );
 }
 
-function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Metric({
+  icon,
+  label,
+  value,
+  description,
+  accent = false,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  description: string;
+  accent?: boolean;
+}) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-900/60 px-4 py-3">
-      <div className="text-[10px] uppercase tracking-wider text-slate-500">{label}</div>
-      <div className="mt-1 font-mono text-2xl font-semibold text-cyan-200">{value}</div>
-      {sub && <div className="mt-0.5 text-[11px] text-slate-500">{sub}</div>}
+    <div
+      className={
+        "benchmark-metric " +
+        (accent ? "benchmark-metric-accent" : "")
+      }
+    >
+      <div className="benchmark-metric-label">
+        {icon}
+        <span>{label}</span>
+      </div>
+
+      <strong>{value}</strong>
+
+      <p>{description}</p>
     </div>
   );
 }
 
+function ReliabilityChart({
+  data,
+}: {
+  data: Benchmarks;
+}) {
+  const before = data.reliability.k20_T1;
+  const after = data.reliability.k20_calibrated;
+
+  const bins = (
+    reliability: Benchmarks["reliability"]["k20_T1"],
+  ) =>
+    reliability[1]
+      .filter(
+        (bin) =>
+          bin.count > 0 &&
+          Number.isFinite(bin.confidence) &&
+          Number.isFinite(bin.accuracy),
+      )
+      .sort(
+        (a, b) => a.confidence - b.confidence,
+      );
+
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <ScatterChart margin={MARGIN}>
+        <CartesianGrid
+          stroke={GRID}
+          strokeDasharray="3 5"
+        />
+
+        <XAxis
+          type="number"
+          dataKey="confidence"
+          name="Confidence"
+          domain={[0, 1]}
+          tick={TICK}
+          stroke="#48484d"
+          tickLine={false}
+        />
+
+        <YAxis
+          type="number"
+          dataKey="accuracy"
+          name="Accuracy"
+          domain={[0, 1]}
+          tick={TICK}
+          width={42}
+          stroke="#48484d"
+          tickLine={false}
+        />
+
+        <ZAxis
+          type="number"
+          dataKey="count"
+          name="Samples"
+          range={[22, 145]}
+        />
+
+        <ReferenceLine
+          segment={[
+            { x: 0, y: 0 },
+            { x: 1, y: 1 },
+          ]}
+          stroke="#84848c"
+          strokeDasharray="6 5"
+        />
+
+        <Tooltip
+          contentStyle={TOOLTIP}
+          cursor={{
+            strokeDasharray: "3 3",
+          }}
+        />
+
+        <Legend
+          wrapperStyle={{
+            fontSize: 12,
+            paddingTop: 16,
+          }}
+        />
+
+        <Scatter
+          name={`Uncalibrated · ECE ${num(before[0])}`}
+          data={bins(before)}
+          fill="#f3a6bc"
+          line={{
+            stroke: "#f3a6bc",
+            strokeWidth: 1.8,
+          }}
+          legendType="line"
+          isAnimationActive={false}
+        />
+
+        <Scatter
+          name={`Calibrated · ECE ${num(after[0])}`}
+          data={bins(after)}
+          fill="#9be4f5"
+          line={{
+            stroke: "#9be4f5",
+            strokeWidth: 2.5,
+          }}
+          legendType="line"
+          isAnimationActive={false}
+        />
+      </ScatterChart>
+    </ResponsiveContainer>
+  );
+}
+
+function CurveChart({
+  data,
+  selected,
+  kind,
+}: {
+  data: Benchmarks;
+  selected: MethodKey[];
+  kind: "roc" | "pr";
+}) {
+  const roc = kind === "roc";
+
+  const overall = data.methods.debriseye.overall;
+
+  const total = overall.n_pos + overall.n_neg;
+
+  const baseline =
+    total > 0 ? overall.n_pos / total : null;
+
+  return (
+    <ResponsiveContainer width="100%" height={300}>
+      <ScatterChart margin={MARGIN}>
+        <CartesianGrid
+          stroke={GRID}
+          strokeDasharray="3 5"
+        />
+
+        <XAxis
+          type="number"
+          dataKey={roc ? "fpr" : "recall"}
+          name={
+            roc ? "False positive rate" : "Recall"
+          }
+          domain={[0, 1]}
+          tick={TICK}
+          stroke="#48484d"
+          tickLine={false}
+        />
+
+        <YAxis
+          type="number"
+          dataKey={roc ? "tpr" : "precision"}
+          name={
+            roc ? "True positive rate" : "Precision"
+          }
+          domain={[0, 1]}
+          tick={TICK}
+          width={42}
+          stroke="#48484d"
+          tickLine={false}
+        />
+
+        <ZAxis range={[3, 3]} />
+
+        {roc ? (
+          <ReferenceLine
+            segment={[
+              { x: 0, y: 0 },
+              { x: 1, y: 1 },
+            ]}
+            stroke="#71717a"
+            strokeDasharray="6 5"
+          />
+        ) : baseline !== null ? (
+          <ReferenceLine
+            y={baseline}
+            stroke="#71717a"
+            strokeDasharray="6 5"
+          />
+        ) : null}
+
+        <Tooltip
+          contentStyle={TOOLTIP}
+          cursor={{
+            strokeDasharray: "3 3",
+          }}
+          formatter={(value) =>
+            typeof value === "number"
+              ? value.toFixed(4)
+              : String(value)
+          }
+        />
+
+        <Legend
+          wrapperStyle={{
+            fontSize: 11,
+            paddingTop: 16,
+          }}
+        />
+
+        {METHODS.filter(
+          (method) =>
+            selected.includes(method.key) &&
+            data.curves[method.key]?.[kind]?.length,
+        ).map((method) => {
+          const metrics =
+            data.methods[method.key]?.overall;
+
+          const score = roc
+            ? metrics?.roc_auc
+            : metrics?.pr_auc;
+
+          return (
+            <Scatter
+              key={method.key}
+              name={`${method.label} · ${num(score)}`}
+              data={data.curves[method.key][kind]}
+              fill={COLORS[method.key]}
+              line={{
+                stroke: COLORS[method.key],
+                strokeWidth:
+                  method.key === "debriseye"
+                    ? 2.8
+                    : 1.4,
+              }}
+              legendType="line"
+              isAnimationActive={false}
+            />
+          );
+        })}
+      </ScatterChart>
+    </ResponsiveContainer>
+  );
+}
+
+function SpotGeoEvaluation({
+  data,
+}: {
+  data: Benchmarks["spotgeo"];
+}) {
+  const { all, by_cls } = data;
+
+  const segments = [
+    {
+      label: "Alert SSA",
+      value: all.triage.ALERT_SSA,
+      color: "#72e5b0",
+    },
+    {
+      label: "Human recheck",
+      value: all.triage.HUMAN_RECHECK,
+      color: "#f2c479",
+    },
+    {
+      label: "Rejected",
+      value: all.triage.REJECT_ARTIFACT,
+      color: "#f49aa9",
+    },
+  ];
+
+  return (
+    <section className="spotgeo-evaluation">
+      <div className="spotgeo-title">
+        <div className="benchmark-section-title">
+          <Orbit size={19} strokeWidth={1.6} />
+
+          <h3>ESA SpotGEO</h3>
+        </div>
+
+        <span>Real-sky evaluation</span>
+      </div>
+
+      <div className="spotgeo-content">
+        <div className="spotgeo-main">
+          <strong>
+            {pct(all.false_streak_rate_f1, 1)}
+          </strong>
+
+          <p>
+            Flagged at the F1 threshold
+          </p>
+
+          <span>
+            {all.n.toLocaleString()} telescope crops
+          </span>
+        </div>
+
+        <div className="spotgeo-distribution">
+          <div className="spotgeo-bar">
+            {segments.map((segment) => (
+              <div
+                key={segment.label}
+                style={{
+                  width: `${segment.value * 100}%`,
+                  background: segment.color,
+                }}
+                title={`${segment.label} · ${pct(
+                  segment.value,
+                )}`}
+              />
+            ))}
+          </div>
+
+          <div className="spotgeo-segments">
+            {segments.map((segment) => (
+              <div key={segment.label}>
+                <span>
+                  <i
+                    style={{
+                      background: segment.color,
+                    }}
+                  />
+
+                  {segment.label}
+                </span>
+
+                <strong>
+                  {pct(segment.value)}
+                </strong>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <details className="spotgeo-details">
+        <summary>Additional measurements</summary>
+
+        <div className="spotgeo-extra">
+          {Object.entries(by_cls).map(
+            ([name, group]) => (
+              <div key={name}>
+                <span>
+                  Class {name} · {group.n} crops
+                </span>
+
+                <strong>
+                  {pct(group.false_streak_rate_f1)}
+                </strong>
+              </div>
+            ),
+          )}
+
+          <div>
+            <span>SpotGEO mean σ²</span>
+
+            <strong>
+              {all.mean_sigma2.toExponential(3)}
+            </strong>
+          </div>
+
+          <div>
+            <span>Reference test mean σ²</span>
+
+            <strong>
+              {data.synthetic_test_mean_sigma2.toExponential(
+                3,
+              )}
+            </strong>
+          </div>
+        </div>
+      </details>
+
+      <p className="spotgeo-note">
+        Elevated false detections indicate limited
+        real-sky generalization.
+      </p>
+    </section>
+  );
+}
+
 export default function BenchmarksLab() {
-  const [data, setData] = useState<Benchmarks | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [data, setData] =
+    useState<Benchmarks | null>(null);
+
+  const [error, setError] =
+    useState<string | null>(null);
+
+  const [retry, setRetry] = useState(0);
+
+  const [selected, setSelected] =
+    useState<MethodKey[]>(
+      METHODS.map((method) => method.key),
+    );
 
   useEffect(() => {
-    getBenchmarks()
-      .then((p) => {
-        if (!p.benchmarks?.methods?.debriseye) throw new Error("unexpected benchmarks.json shape");
-        setData(p.benchmarks);
-      })
-      .catch((e: Error) => setError(e.message));
-  }, []);
+    let cancelled = false;
 
-  const recallRows = useMemo(() => {
-    if (!data) return [];
-    return SNR_BINS.map((bin) => {
-      const row: Record<string, number | string> = { bin };
-      for (const m of METHODS) {
-        const v = data.methods[m.key]?.by_snr?.[bin]?.recall;
-        if (typeof v === "number") row[m.key] = v;
+    getBenchmarks()
+      .then((payload) => {
+        if (cancelled) return;
+
+        const benchmarks = payload.benchmarks;
+
+        if (
+          !benchmarks?.methods?.debriseye ||
+          !benchmarks.reliability?.k20_T1 ||
+          !benchmarks.reliability?.k20_calibrated ||
+          !benchmarks.curves ||
+          !benchmarks.spotgeo
+        ) {
+          throw new Error(
+            "Unexpected benchmark data structure.",
+          );
+        }
+
+        setData(benchmarks);
+      })
+      .catch((err: Error) => {
+        if (!cancelled) {
+          setError(err.message);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [retry]);
+
+  function toggleMethod(key: MethodKey) {
+    setSelected((previous) => {
+      if (previous.includes(key)) {
+        if (previous.length === 1) {
+          return previous;
+        }
+
+        return previous.filter(
+          (item) => item !== key,
+        );
       }
-      return row;
+
+      return [...previous, key];
     });
-  }, [data]);
+  }
 
   if (error) {
-    return <div className="rounded border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-300">Backend: {error}</div>;
+    return (
+      <div className="glass-panel benchmark-empty">
+        <p>{error}</p>
+
+        <button
+          type="button"
+          className="glass-button flex items-center gap-2 px-4 py-2"
+          onClick={() => {
+            setError(null);
+            setRetry((value) => value + 1);
+          }}
+        >
+          <RefreshCw size={15} />
+          Retry
+        </button>
+      </div>
+    );
   }
+
   if (!data) {
-    return <div className="p-12 text-center text-sm text-slate-500">Loading benchmarks…</div>;
+    return (
+      <div className="glass-panel benchmark-empty">
+        <LoaderCircle
+          size={26}
+          strokeWidth={1.5}
+          className="motion-safe:animate-spin"
+        />
+
+        <span>Loading benchmark results…</span>
+      </div>
+    );
   }
 
   const full = data.methods.debriseye;
-  const eceBefore = data.reliability.k20_T1[0];
-  const eceAfter = data.reliability.k20_calibrated[0];
-  const bins = (r: Benchmarks["reliability"]["k20_T1"]) =>
-    r[1].filter((b) => b.count > 0 && Number.isFinite(b.accuracy) && Number.isFinite(b.confidence));
+  const metrics = full.overall;
+
+  const lowSnr = full.by_snr["snr<3"];
+
+  const before = data.reliability.k20_T1[0];
+  const after = data.reliability.k20_calibrated[0];
+
+  const improvement =
+    before > 0
+      ? ((before - after) / before) * 100
+      : null;
+
+  const recallRows = SNR_BINS.map((bin) => {
+    const row: Record<string, string | number> = {
+      bin,
+    };
+
+    for (const method of METHODS) {
+      const value =
+        data.methods[method.key]?.by_snr?.[bin]?.recall;
+
+      if (
+        typeof value === "number" &&
+        Number.isFinite(value)
+      ) {
+        row[method.key] = value;
+      }
+    }
+
+    return row;
+  });
+
+  const availableMethods = METHODS.filter(
+    (method) => data.methods[method.key],
+  );
 
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <Kpi label="F1" value={num(full.overall.f1)} sub={`n = ${full.overall.n_pos} pos / ${full.overall.n_neg} neg`} />
-        <Kpi
-          label="Recall at SNR < 3"
-          value={pct(full.by_snr["snr<3"]?.recall)}
-          sub={`${full.by_snr["snr<3"]?.n_pos ?? "?"} positives`}
-        />
-        <Kpi label="Cosmic-ray FAR" value={pct(full.overall.fpr_cosmic, 2)} sub="false alarms on cosmic-ray negatives" />
-        <Kpi label="Mean endpoint error" value={`${num(full.overall.mee_px, 2)} px`} sub="MEE on detected streaks" />
-        <Kpi label="ECE · uncalibrated" value={num(eceBefore)} sub="T = 1, K = 20" />
-        <Kpi label="ECE · calibrated" value={num(eceAfter)} sub={`T = ${data.calibration.T.toFixed(3)}`} />
-      </div>
+    <div className="benchmark-page">
+      {/* Performance overview */}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel
+      <section className="benchmark-overview">
+        <div className="benchmark-overview-heading">
+          <div>
+            <h2>Model performance</h2>
+
+            <p>
+              {(
+                metrics.n_pos + metrics.n_neg
+              ).toLocaleString()}{" "}
+              test observations
+            </p>
+          </div>
+
+          <div className="benchmark-evaluation-tag">
+            <Layers3
+              size={15}
+              strokeWidth={1.6}
+            />
+
+            Phase 2
+          </div>
+        </div>
+
+        <div className="benchmark-metrics">
+          <Metric
+            icon={
+              <Activity size={17} strokeWidth={1.6} />
+            }
+            label="F1 score"
+            value={num(metrics.f1)}
+            description="Detection performance"
+            accent
+          />
+
+          <Metric
+            icon={
+              <Radio size={17} strokeWidth={1.6} />
+            }
+            label="ROC-AUC"
+            value={num(metrics.roc_auc)}
+            description="Class discrimination"
+          />
+
+          <Metric
+            icon={
+              <Focus size={17} strokeWidth={1.6} />
+            }
+            label="Low-SNR recall"
+            value={pct(lowSnr?.recall)}
+            description="SNR below 3"
+          />
+
+          <Metric
+            icon={
+              <ShieldCheck
+                size={17}
+                strokeWidth={1.6}
+              />
+            }
+            label="Cosmic-ray FAR"
+            value={pct(metrics.fpr_cosmic, 2)}
+            description="False alarms"
+          />
+
+          <Metric
+            icon={
+              <Crosshair
+                size={17}
+                strokeWidth={1.6}
+              />
+            }
+            label="Endpoint error"
+            value={
+              metrics.mee_px === null
+                ? "–"
+                : `${num(metrics.mee_px, 2)} px`
+            }
+            description="Mean localization error"
+          />
+
+          <Metric
+            icon={
+              <Layers3
+                size={17}
+                strokeWidth={1.6}
+              />
+            }
+            label="Calibrated ECE"
+            value={num(after)}
+            description={`Previously ${num(before)}`}
+          />
+        </div>
+
+        <div className="calibration-strip">
+          <div>
+            <span>Temperature</span>
+            <strong>{num(data.calibration.T)}</strong>
+          </div>
+
+          <div>
+            <span>MC Dropout</span>
+            <strong>K = {data.calibration.K}</strong>
+          </div>
+
+          <div>
+            <span>Uncalibrated ECE</span>
+            <strong>{num(before)}</strong>
+          </div>
+
+          <div>
+            <span>ECE reduction</span>
+
+            <strong className="calibration-improvement">
+              {improvement === null
+                ? "–"
+                : `${improvement.toFixed(1)}%`}
+            </strong>
+          </div>
+        </div>
+      </section>
+
+      {/* Interactive method selection */}
+
+      <section className="benchmark-selector">
+        <div className="benchmark-selector-heading">
+          <h3>Compare methods</h3>
+
+          <div>
+            <button
+              type="button"
+              onClick={() =>
+                setSelected(["debriseye"])
+              }
+            >
+              Full model only
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                setSelected(
+                  availableMethods.map(
+                    (method) => method.key,
+                  ),
+                )
+              }
+            >
+              Show all
+            </button>
+          </div>
+        </div>
+
+        <div className="benchmark-methods">
+          {availableMethods.map((method) => (
+            <button
+              type="button"
+              key={method.key}
+              aria-pressed={selected.includes(
+                method.key,
+              )}
+              onClick={() =>
+                toggleMethod(method.key)
+              }
+            >
+              <i
+                style={{
+                  background: COLORS[method.key],
+                }}
+              />
+
+              {method.label}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      {/* Scientific charts */}
+
+      <div className="benchmark-chart-grid">
+        <ChartPanel
           title="Recall vs. SNR"
-          note="Highlighted band: the SNR < 3 regime the project targets. Operating-point recall per SNR bin, as stored in benchmarks.json."
+          description="Highlighted region represents SNR below 3."
+          xAxis="Signal-to-noise ratio"
+          yAxis="Recall"
         >
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={recallRows} margin={{ top: 8, right: 12, bottom: 18, left: 0 }}>
-              <CartesianGrid stroke={GRID} />
+          <ResponsiveContainer
+            width="100%"
+            height={300}
+          >
+            <LineChart
+              data={recallRows}
+              margin={MARGIN}
+            >
+              <CartesianGrid
+                stroke={GRID}
+                strokeDasharray="3 5"
+              />
+
               <XAxis
                 dataKey="bin"
                 tick={TICK}
-                stroke="#475569"
-                label={{ value: "SNR bin", position: "insideBottom", offset: -10, fill: "#94a3b8", fontSize: 11 }}
+                stroke="#48484d"
+                tickLine={false}
               />
-              <YAxis domain={[0, 1]} tick={TICK} stroke="#475569" tickFormatter={(v: number) => `${v * 100}%`} />
+
+              <YAxis
+                domain={[0, 1]}
+                width={44}
+                tick={TICK}
+                stroke="#48484d"
+                tickLine={false}
+                tickFormatter={(value: number) =>
+                  pct(value, 0)
+                }
+              />
+
               <ReferenceArea
                 x1="1.0-1.5"
                 x2="2.0-3.0"
-                fill="#f59e0b"
-                fillOpacity={0.08}
-                label={{ value: "SNR < 3", position: "insideTop", fill: "#fbbf24", fontSize: 11 }}
+                fill="#e8b66d"
+                fillOpacity={0.09}
+                label={{
+                  value: "SNR < 3",
+                  position: "insideBottom",
+                  fill: "#e8bd83",
+                  fontSize: 11,
+                }}
               />
-              <Tooltip contentStyle={TOOLTIP_STYLE} formatter={tipPct} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-              {METHODS.map((m) => (
-                <Line
-                  key={m.key}
-                  dataKey={m.key}
-                  name={m.label}
-                  stroke={m.color}
-                  strokeWidth={m.key === "debriseye" ? 3 : 1.5}
-                  dot={m.key === "debriseye"}
-                  isAnimationActive={false}
-                  connectNulls
-                />
-              ))}
+
+              <Tooltip
+                contentStyle={TOOLTIP}
+                formatter={(value) =>
+                  typeof value === "number"
+                    ? pct(value)
+                    : String(value)
+                }
+              />
+
+              <Legend
+                wrapperStyle={{
+                  fontSize: 11,
+                  paddingTop: 16,
+                }}
+              />
+
+              {availableMethods
+                .filter((method) =>
+                  selected.includes(method.key),
+                )
+                .map((method) => (
+                  <Line
+                    key={method.key}
+                    type="linear"
+                    dataKey={method.key}
+                    name={method.label}
+                    stroke={COLORS[method.key]}
+                    strokeWidth={
+                      method.key === "debriseye"
+                        ? 3
+                        : 1.5
+                    }
+                    dot={{ r: 3 }}
+                    activeDot={{ r: 5 }}
+                    connectNulls={false}
+                    isAnimationActive={false}
+                  />
+                ))}
             </LineChart>
           </ResponsiveContainer>
-        </Panel>
+        </ChartPanel>
 
-        <Panel
+        <ChartPanel
           title="Reliability diagram"
-          note={`Dashed diagonal = perfect calibration. Dot area is proportional to bin count. ECE ${num(eceBefore)} → ${num(eceAfter)} after temperature scaling.`}
+          description={`Temperature scaling · ECE ${num(before)} → ${num(after)}`}
+          xAxis="Confidence"
+          yAxis="Accuracy"
         >
-          <ResponsiveContainer width="100%" height={300}>
-            <ScatterChart margin={{ top: 8, right: 12, bottom: 18, left: 0 }}>
-              <CartesianGrid stroke={GRID} />
-              <XAxis
-                type="number"
-                dataKey="confidence"
-                name="Confidence"
-                domain={[0, 1]}
-                tick={TICK}
-                stroke="#475569"
-                label={{ value: "Mean predicted confidence", position: "insideBottom", offset: -10, fill: "#94a3b8", fontSize: 11 }}
-              />
-              <YAxis type="number" dataKey="accuracy" name="Accuracy" domain={[0, 1]} tick={TICK} stroke="#475569" />
-              <ZAxis type="number" dataKey="count" name="Bin count" range={[30, 220]} />
-              <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]} stroke="#64748b" strokeDasharray="5 5" />
-              <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ strokeDasharray: "3 3" }} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-              <Scatter
-                name={`Uncalibrated (ECE ${num(eceBefore)})`}
-                data={bins(data.reliability.k20_T1)}
-                fill="#f472b6"
-                line={{ stroke: "#f472b6", strokeWidth: 1.5 }}
-                legendType="line"
-                isAnimationActive={false}
-              />
-              <Scatter
-                name={`Calibrated (ECE ${num(eceAfter)})`}
-                data={bins(data.reliability.k20_calibrated)}
-                fill="#22d3ee"
-                line={{ stroke: "#22d3ee", strokeWidth: 2 }}
-                legendType="line"
-                isAnimationActive={false}
-              />
-            </ScatterChart>
-          </ResponsiveContainer>
-        </Panel>
+          <ReliabilityChart data={data} />
+        </ChartPanel>
 
-        <Panel title="ROC curves" note="All six measured methods on the same test set.">
-          <ResponsiveContainer width="100%" height={300}>
-            <ScatterChart margin={{ top: 8, right: 12, bottom: 18, left: 0 }}>
-              <CartesianGrid stroke={GRID} />
-              <XAxis
-                type="number"
-                dataKey="fpr"
-                name="FPR"
-                domain={[0, 1]}
-                tick={TICK}
-                stroke="#475569"
-                label={{ value: "False positive rate", position: "insideBottom", offset: -10, fill: "#94a3b8", fontSize: 11 }}
-              />
-              <YAxis type="number" dataKey="tpr" name="TPR" domain={[0, 1]} tick={TICK} stroke="#475569" />
-              <ZAxis range={[4, 4]} />
-              <ReferenceLine segment={[{ x: 0, y: 0 }, { x: 1, y: 1 }]} stroke="#475569" strokeDasharray="5 5" />
-              <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ strokeDasharray: "3 3" }} formatter={tipValue} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-              {METHODS.map((m) => (
-                <Scatter
-                  key={m.key}
-                  name={`${m.label} (AUC ${num(data.methods[m.key]?.overall.roc_auc)})`}
-                  data={data.curves[m.key]?.roc ?? []}
-                  fill={m.color}
-                  line={{ stroke: m.color, strokeWidth: m.key === "debriseye" ? 3 : 1.5 }}
-                  legendType="line"
-                  isAnimationActive={false}
-                />
-              ))}
-            </ScatterChart>
-          </ResponsiveContainer>
-        </Panel>
+        <ChartPanel
+          title="ROC curves"
+          description="Receiver operating characteristic."
+          xAxis="False positive rate"
+          yAxis="True positive rate"
+        >
+          <CurveChart
+            data={data}
+            selected={selected}
+            kind="roc"
+          />
+        </ChartPanel>
 
-        <Panel title="Precision–recall curves" note="Test set is balanced (1500 positives, 1500 negatives), so the no-skill precision is 0.5.">
-          <ResponsiveContainer width="100%" height={300}>
-            <ScatterChart margin={{ top: 8, right: 12, bottom: 18, left: 0 }}>
-              <CartesianGrid stroke={GRID} />
-              <XAxis
-                type="number"
-                dataKey="recall"
-                name="Recall"
-                domain={[0, 1]}
-                tick={TICK}
-                stroke="#475569"
-                label={{ value: "Recall", position: "insideBottom", offset: -10, fill: "#94a3b8", fontSize: 11 }}
-              />
-              <YAxis type="number" dataKey="precision" name="Precision" domain={[0.4, 1]} tick={TICK} stroke="#475569" />
-              <ZAxis range={[4, 4]} />
-              <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ strokeDasharray: "3 3" }} formatter={tipValue} />
-              <Legend wrapperStyle={{ fontSize: 11 }} />
-              {METHODS.map((m) => (
-                <Scatter
-                  key={m.key}
-                  name={`${m.label} (AP ${num(data.methods[m.key]?.overall.pr_auc)})`}
-                  data={data.curves[m.key]?.pr ?? []}
-                  fill={m.color}
-                  line={{ stroke: m.color, strokeWidth: m.key === "debriseye" ? 3 : 1.5 }}
-                  legendType="line"
-                  isAnimationActive={false}
-                />
-              ))}
-            </ScatterChart>
-          </ResponsiveContainer>
-        </Panel>
+        <ChartPanel
+          title="Precision–recall curves"
+          description="Precision across measured recall levels."
+          xAxis="Recall"
+          yAxis="Precision"
+        >
+          <CurveChart
+            data={data}
+            selected={selected}
+            kind="pr"
+          />
+        </ChartPanel>
       </div>
 
-      <Panel
-        title="Ablations & baselines"
-        note="Only methods actually measured in Phase 2. No external systems are compared."
-      >
-        <AblationTable data={data} />
-      </Panel>
+      {/* Ablation study */}
 
-      <SpotGeoCard data={data.spotgeo} />
+      <AblationTable data={data} />
+
+      {/* Real-sky evaluation */}
+
+      <SpotGeoEvaluation data={data.spotgeo} />
     </div>
   );
 }

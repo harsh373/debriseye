@@ -1,12 +1,744 @@
 @import "tailwindcss";
+@import "./sky.css";
 
 :root {
   color-scheme: dark;
+
+  /* Pure black universe */
+
+  --desktop: #000000;
+  --desktop-deep: #000000;
+  --sky: #000000;
+
+  --bg: #050505;
+  --surface: #101010;
+  --elevated: #191919;
+  --sidebar: #080808;
+
+  /* Horizon Thoughts typography */
+
+  --text: #f5f5f7;
+  --text-secondary: rgba(235, 235, 245, 0.68);
+  --text-tertiary: rgba(235, 235, 245, 0.48);
+
+  --border: rgba(255, 255, 255, 0.065);
+  --window-border: rgba(255, 255, 255, 0.11);
+
+  --hover: rgba(255, 255, 255, 0.045);
+  --selected: rgba(255, 255, 255, 0.085);
+
+  --window-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.8),
+    0 32px 90px -16px rgba(0, 0, 0, 0.85),
+    0 12px 30px rgba(0, 0, 0, 0.4);
+
+  /* Original Thoughts tokens */
+
+  --t-text: #f5f5f7;
+  --t-text-2: rgba(235, 235, 245, 0.64);
+  --t-text-3: rgba(235, 235, 245, 0.4);
+
+  --t-border: rgba(255, 255, 255, 0.12);
+  --t-glass: rgba(30, 30, 34, 0.6);
+
+  --t-ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* Observatory glass */
+
+  --workspace: rgba(0, 0, 0, 0.38);
+  --rail: rgba(8, 8, 9, 0.74);
+  --glass: rgba(16, 16, 18, 0.64);
+  --glass-strong: rgba(24, 24, 26, 0.84);
+
+  --glass-highlight: rgba(255, 255, 255, 0.035);
+
+  /* Scientific accents */
+
+  --lunar: #b4e7f8;
+  --lunar-soft: rgba(180, 231, 248, 0.09);
+
+  --alert: #72e5b0;
+  --recheck: #f2c479;
+  --reject: #f49aa9;
+
+  /* Horizon mobile glass */
+
+  --nav-glass: rgba(20, 20, 22, 0.72);
+  --nav-edge: rgba(255, 255, 255, 0.12);
+  --nav-highlight: rgba(255, 255, 255, 0.07);
+  --nav-active: rgba(255, 255, 255, 0.1);
+  --nav-active-highlight: rgba(255, 255, 255, 0.05);
+
+  --nav-shadow:
+    0 16px 40px -10px rgba(0, 0, 0, 0.55),
+    0 2px 8px rgba(0, 0, 0, 0.2);
+
+  /* Typography */
+
+  --app-font:
+    -apple-system,
+    BlinkMacSystemFont,
+    "SF Pro Display",
+    "SF Pro Text",
+    "Inter Variable",
+    Inter,
+    system-ui,
+    sans-serif;
+
+  --app-mono:
+    "SFMono-Regular",
+    "JetBrains Mono",
+    "Cascadia Code",
+    "Liberation Mono",
+    monospace;
+}
+
+@theme inline {
+  --font-sans: var(--app-font);
+  --font-mono: var(--app-mono);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-elevated: var(--elevated);
+  --color-sidebar: var(--sidebar);
+
+  --color-text: var(--text);
+  --color-secondary: var(--text-secondary);
+  --color-tertiary: var(--text-tertiary);
+
+  --color-border: var(--border);
+  --color-window: var(--window-border);
+
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+
+  --color-lunar: var(--lunar);
+  --color-alert: var(--alert);
+  --color-recheck: var(--recheck);
+  --color-reject: var(--reject);
+
+  --shadow-window: var(--window-shadow);
+}
+
+/* Base */
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+}
+
+html {
+  background: #000;
+  font-size: 16px;
 }
 
 body {
   margin: 0;
-  background: #070b14;
-  color: #e2e8f0;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+
+  background: #000;
+  color: var(--text);
+
+  font-family: var(--app-font);
+  font-weight: 400;
+  font-optical-sizing: auto;
+
+  letter-spacing: -0.015em;
+  line-height: 1.5;
+
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  text-rendering: optimizeLegibility;
+}
+
+button,
+input,
+textarea,
+select {
+  font-family: inherit;
+}
+
+button:not(:disabled),
+a {
+  cursor: pointer;
+}
+
+button,
+a,
+input {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid rgba(180, 231, 248, 0.7);
+  outline-offset: 3px;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--app-font);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+h2 {
+  letter-spacing: -0.035em;
+}
+
+h3 {
+  letter-spacing: -0.02em;
+}
+
+.font-mono,
+.numeric {
+  font-family: var(--app-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+
+::selection {
+  background: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+/* Quiet scrollbars */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.1) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* Pure black Horizon universe */
+
+.desktop-backdrop {
+  background: #000;
+  isolation: isolate;
+}
+
+.observatory-window {
+  background: var(--workspace);
+  isolation: isolate;
+}
+
+.observatory-sidebar {
+  background: var(--rail);
+
+  backdrop-filter: blur(28px) saturate(1.05);
+  -webkit-backdrop-filter: blur(28px) saturate(1.05);
+}
+
+.observatory-header {
+  background: rgba(5, 5, 6, 0.66);
+
+  backdrop-filter: blur(28px) saturate(1.08);
+  -webkit-backdrop-filter: blur(28px) saturate(1.08);
+}
+
+/* Window header */
+
+.observatory-header h2 {
+  font-weight: 550;
+  letter-spacing: -0.035em;
+}
+
+@media (min-width: 640px) {
+  .observatory-header h2 {
+    font-size: 21px;
+  }
+}
+
+/* Sidebar typography */
+
+.observatory-sidebar h1 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: 0.055em;
+}
+
+.observatory-sidebar nav a {
+  font-size: 14px;
+  font-weight: 450;
+  letter-spacing: -0.018em;
+}
+
+.observatory-sidebar nav a[aria-current="page"] {
+  font-weight: 550;
+  color: #fff;
+}
+
+.observatory-sidebar nav a[aria-current="page"] svg {
+  color: #f5f5f7;
+}
+
+.observatory-sidebar .text-\[11px\] {
+  font-size: 12px;
+}
+
+/* Liquid glass */
+
+.glass-panel {
+  background: var(--glass);
+
+  border: 1px solid var(--border);
+  border-radius: 20px;
+
+  backdrop-filter: blur(20px) saturate(1.08);
+  -webkit-backdrop-filter: blur(20px) saturate(1.08);
+
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    0 8px 28px rgba(0, 0, 0, 0.12);
+}
+
+.glass-button {
+  background: rgba(255, 255, 255, 0.055);
+  color: var(--text);
+
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+
+  font-weight: 500;
+  letter-spacing: -0.015em;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    transform 180ms var(--t-ease);
+}
+
+.glass-button:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.095);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.glass-button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+.glass-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Scientific workspace */
+
+.science-workspace {
+  container-type: inline-size;
+}
+
+/* Remove blue-grey from existing cards */
+
+.science-workspace :is(
+  .bg-slate-900\/40,
+  .bg-slate-900\/60
+) {
+  background: rgba(15, 15, 17, 0.68);
+
+  border-color: rgba(255, 255, 255, 0.065);
+  border-radius: 18px;
+
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.science-workspace .bg-slate-800 {
+  background-color: rgba(255, 255, 255, 0.07);
+}
+
+.science-workspace .border-slate-800 {
+  border-color: rgba(255, 255, 255, 0.065);
+}
+
+.science-workspace .border-slate-700 {
+  border-color: rgba(255, 255, 255, 0.09);
+}
+
+/* Neutral Apple-style text */
+
+.science-workspace .text-slate-200 {
+  color: #f5f5f7;
+}
+
+.science-workspace .text-slate-300 {
+  color: rgba(245, 245, 247, 0.86);
+}
+
+.science-workspace .text-slate-400 {
+  color: rgba(235, 235, 245, 0.68);
+}
+
+.science-workspace .text-slate-500 {
+  color: rgba(235, 235, 245, 0.56);
+}
+
+.science-workspace .text-cyan-400,
+.science-workspace .text-cyan-200 {
+  color: var(--lunar);
+}
+
+/* Improve tiny scientific labels */
+
+.science-workspace .text-\[10px\] {
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.science-workspace .text-\[11px\] {
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.science-workspace .text-xs {
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.science-workspace .text-\[13px\] {
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.science-workspace .uppercase {
+  letter-spacing: 0.035em;
+}
+
+.science-workspace .font-semibold {
+  font-weight: 550;
+}
+
+/* Burst source */
+
+#source {
+  background: rgba(13, 13, 15, 0.72);
+  padding: 20px;
+}
+
+#source > div:first-child h3 {
+  font-size: 19px;
+  font-weight: 570;
+  letter-spacing: -0.035em;
+}
+
+#source > div:first-child p {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+#source section h3 {
+  color: rgba(235, 235, 245, 0.57);
+
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+
+  margin-bottom: 8px;
+}
+
+/* Borderless preset selection */
+
+#source button[aria-pressed] {
+  background: transparent;
+  border: 1px solid transparent;
+
+  border-radius: 11px;
+
+  padding: 10px 12px;
+
+  color: rgba(245, 245, 247, 0.78);
+
+  font-size: 14px;
+  font-weight: 425;
+  letter-spacing: -0.02em;
+
+  transition:
+    background 200ms ease,
+    color 200ms ease,
+    transform 200ms var(--t-ease);
+}
+
+#source button[aria-pressed]:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.055);
+  color: white;
+}
+
+#source button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.095);
+
+  border-color: rgba(255, 255, 255, 0.04);
+
+  color: white;
+  font-weight: 550;
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+#source button[aria-pressed]:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+/* Primary action */
+
+#source button.bg-lunar {
+  background: #f5f5f7;
+  color: #111;
+
+  border-radius: 12px;
+
+  font-size: 14px;
+  font-weight: 550;
+
+  letter-spacing: -0.02em;
+
+  min-height: 43px;
+}
+
+#source button.bg-lunar:hover:not(:disabled) {
+  background: white;
+}
+
+/* Scientific imagery */
+
+.science-workspace figure {
+  padding: 12px;
+  overflow: hidden;
+}
+
+.science-workspace figure figcaption {
+  margin-bottom: 10px;
+}
+
+.science-workspace figure figcaption > div:first-child {
+  color: rgba(235, 235, 245, 0.5);
+
+  font-size: 11px;
+  font-weight: 500;
+
+  letter-spacing: 0.04em;
+}
+
+.science-workspace figure figcaption > div:last-child {
+  color: var(--text);
+
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+.science-workspace img,
+.science-workspace canvas {
+  isolation: isolate;
+}
+
+.science-workspace figure img,
+.science-workspace figure canvas {
+  border-radius: 8px;
+}
+
+/* Keep optical images untouched */
+
+.science-workspace figure img {
+  background: #000;
+}
+
+/* Controls */
+
+.science-workspace input[type="range"] {
+  accent-color: #d9e5ec;
+}
+
+.science-workspace input[type="checkbox"] {
+  accent-color: #dce8ee;
+}
+
+.science-workspace input[type="file"]::file-selector-button {
+  background: rgba(255, 255, 255, 0.08);
+
+  color: var(--text);
+
+  border: 1px solid var(--border);
+  border-radius: 9px;
+
+  font-size: 12px;
+  font-weight: 500;
+
+  cursor: pointer;
+
+  transition: background 180ms ease;
+}
+
+.science-workspace input[type="file"]::file-selector-button:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+/* Triage history */
+
+.science-workspace table {
+  font-variant-numeric: tabular-nums;
+}
+
+.science-workspace table th {
+  font-family: var(--app-font);
+
+  font-size: 12px;
+  font-weight: 500;
+
+  letter-spacing: -0.015em;
+
+  padding-top: 10px;
+  padding-bottom: 10px;
+
+  white-space: nowrap;
+}
+
+.science-workspace table td {
+  font-size: 12px;
+
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.science-workspace tbody tr {
+  transition: background 180ms ease;
+}
+
+.science-workspace tbody tr:hover {
+  background: rgba(255, 255, 255, 0.035);
+}
+
+/* Horizon entrance animation */
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-in {
+  animation:
+    page-in 220ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Original Horizon floating glass navigation */
+
+.glass-nav {
+  background: var(--nav-glass);
+
+  -webkit-backdrop-filter: blur(24px) saturate(1.6);
+  backdrop-filter: blur(24px) saturate(1.6);
+
+  box-shadow:
+    0 0 0 0.5px var(--nav-edge),
+    inset 0 1px 0 var(--nav-highlight),
+    var(--nav-shadow);
+}
+
+.glass-nav-active {
+  background: var(--nav-active);
+
+  box-shadow:
+    inset 0 0.5px 0 var(--nav-active-highlight);
+
+  transition:
+    transform 320ms cubic-bezier(0.32, 0.72, 0, 1),
+    opacity 200ms ease;
+
+  will-change: transform;
+}
+
+/* Responsive scientific workspace */
+
+@container (max-width: 950px) {
+  .science-workspace .xl\:grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .science-workspace .xl\:grid-cols-6 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .science-workspace .lg\:grid-cols-2 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 540px) {
+  .science-workspace .xl\:grid-cols-6 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .science-workspace figure {
+    padding: 9px;
+  }
+
+  .science-workspace figure figcaption > div:last-child {
+    font-size: 12px;
+  }
+}
+
+/* Browser fallback */
+
+@supports not (
+  (backdrop-filter: blur(1px)) or
+  (-webkit-backdrop-filter: blur(1px))
+) {
+  .glass-nav,
+  .glass-panel,
+  .observatory-sidebar,
+  .observatory-header {
+    background: rgba(12, 12, 13, 0.96);
+  }
+}
+
+/* Accessibility */
+
+@media (prefers-reduced-motion: reduce) {
+  .page-in {
+    animation: none;
+  }
+
+  .glass-nav-active,
+  .glass-button,
+  #source button {
+    transition: none;
+  }
 }
